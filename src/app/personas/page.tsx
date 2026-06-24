@@ -169,10 +169,12 @@ export default function PersonasPage() {
   const [newSkill, setNewSkill] = useState<NewSkill>({ name: "", category: "ops", executionMode: "manual", description: "" });
 
   const load = useCallback(async () => {
-    const [ps, es] = await Promise.all([
-      fetch("/api/personas").then(r => r.json()),
-      fetch("/api/employees").then(r => r.json()),
+    const [psRes, esRes] = await Promise.all([
+      fetch("/api/personas"),
+      fetch("/api/employees"),
     ]);
+    const ps = psRes.ok ? await psRes.json() : [];
+    const es = esRes.ok ? await esRes.json() : [];
     setPersonas(ps);
     setEmployees(es);
   }, []);
@@ -181,7 +183,7 @@ export default function PersonasPage() {
 
   async function loadSkills(personaId: string) {
     const res = await fetch(`/api/personas/${personaId}/skills`);
-    setSkills(await res.json() as Skill[]);
+    setSkills(res.ok ? await res.json() as Skill[] : []);
   }
 
   async function addSkill() {
@@ -296,6 +298,7 @@ export default function PersonasPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
+        if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || `Save failed (${res.status})`); }
         const created = await res.json();
         setSelected(created);
         setIsNew(false);
@@ -305,6 +308,7 @@ export default function PersonasPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
+        if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || `Save failed (${res.status})`); }
         const updated = await res.json();
         setSelected(updated);
       }

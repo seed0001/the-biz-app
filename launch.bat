@@ -1,5 +1,7 @@
 @echo off
-echo Starting Business Suite...
+title BizCore Dev Server
 cd /d "%~dp0"
+echo Starting BizCore...
+echo.
 start "" http://localhost:3000
-npx next dev
+cmd /k "npx next dev"
