@@ -1,0 +1,364 @@
+generator client {
+  provider   = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ─── Business Setup ───────────────────────────────────────────────────────────
+
+model Business {
+  id          String   @id @default(cuid())
+  name        String?
+  industry    String?
+  stage       String?
+  description String?
+  website     String?
+  email       String?
+  phone       String?
+  address     String?
+  city        String?
+  state       String?
+  zip         String?
+  country     String?
+  taxId       String?
+  entityType  String?
+  founded     String?
+  headcount   Int?
+  currency    String   @default("USD")
+  onboarded   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  departments     Department[]
+  employees       Employee[]
+  payRuns         PayRun[]
+  products        Product[]
+  suppliers       Supplier[]
+  customers       Customer[]
+  deals           Deal[]
+  invoices        Invoice[]
+  expenses        Expense[]
+  tasks           Task[]
+  aiMessages      AiMessage[]
+  complianceItems ComplianceItem[]
+  personas        Persona[]
+  workflows       WorkflowTask[]
+}
+
+// ─── HR ───────────────────────────────────────────────────────────────────────
+
+model Department {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  createdAt  DateTime @default(now())
+
+  business  Business   @relation(fields: [businessId], references: [id])
+  employees Employee[]
+}
+
+model Employee {
+  id           String   @id @default(cuid())
+  businessId   String
+  departmentId String?
+  firstName    String
+  lastName     String
+  email        String
+  phone        String?
+  title        String?
+  type         String   @default("fulltime")
+  status       String   @default("active")
+  startDate    String?
+  salary       Float?
+  payRate      Float?
+  payType      String   @default("salary")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  business   Business    @relation(fields: [businessId], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+  payStubs   PayStub[]
+  persona    Persona?
+}
+
+// ─── Persona System ───────────────────────────────────────────────────────────
+
+model Persona {
+  id                 String   @id @default(cuid())
+  businessId         String
+  employeeId         String?  @unique
+  name               String
+  role               String?  // HR, Finance, Marketing, Operations, Legal, Executive, etc.
+  age                Int?
+  tone               String?  // blunt | analytical | energetic | calm | diplomatic | direct
+  personalityTraits  String?  // JSON array: ["skeptical","creative","detail-oriented"]
+  communicationStyle String?  // short | verbose | persuasive | structured | casual
+  priorities         String?  // JSON array: ["reduce cost","increase growth","maintain stability"]
+  riskTolerance      String   @default("medium") // low | medium | high
+  voiceStyle         String?  // reserved for TTS mapping
+  backgroundNotes    String?  // light context, not a biography
+  customNotes        String?  // user freeform
+  isActive           Boolean  @default(true)
+  // ── Model Profile ─────────────────────────────────────────────────────────
+  modelProvider  String?  // "openrouter" | "ollama"
+  modelId        String?  // model slug, e.g. "openai/gpt-4o-mini" or "llama3"
+  modelName      String?  // display label
+  modelIsLocal   Boolean  @default(false)
+  modelTemp      Float?   // 0.0–2.0
+  modelMaxTokens Int?
+  modelCustom    String?  // override modelId at runtime
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  business Business     @relation(fields: [businessId], references: [id])
+  employee Employee?    @relation(fields: [employeeId], references: [id])
+  skills   PersonaSkill[]
+  // Future: persona relationships, boardroom mode, conflict/alignment scores
+}
+
+model PersonaSkill {
+  id            String   @id @default(cuid())
+  personaId     String
+  name          String
+  category      String   // finance | hr | marketing | ops | legal | research | admin | sales | tech
+  description   String?
+  capabilities  String?  // JSON array
+  requiredTools String?  // JSON array: ["ai","search","browser","filesystem"]
+  executionMode String   @default("manual") // manual | semi-auto | auto
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  persona Persona @relation(fields: [personaId], references: [id], onDelete: Cascade)
+}
+
+// ─── Payroll ──────────────────────────────────────────────────────────────────
+
+model PayRun {
+  id         String   @id @default(cuid())
+  businessId String
+  period     String
+  startDate  String
+  endDate    String
+  payDate    String
+  status     String   @default("draft")
+  totalGross Float    @default(0)
+  totalNet   Float    @default(0)
+  totalTax   Float    @default(0)
+  createdAt  DateTime @default(now())
+
+  business Business  @relation(fields: [businessId], references: [id])
+  stubs    PayStub[]
+}
+
+model PayStub {
+  id          String   @id @default(cuid())
+  payRunId    String
+  employeeId  String
+  grossPay    Float
+  federalTax  Float    @default(0)
+  stateTax    Float    @default(0)
+  socialSec   Float    @default(0)
+  medicare    Float    @default(0)
+  otherDeduct Float    @default(0)
+  netPay      Float
+  hoursWorked Float?
+  createdAt   DateTime @default(now())
+
+  payRun   PayRun   @relation(fields: [payRunId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+}
+
+// ─── Inventory ────────────────────────────────────────────────────────────────
+
+model Product {
+  id          String   @id @default(cuid())
+  businessId  String
+  supplierId  String?
+  name        String
+  sku         String?
+  description String?
+  category    String?
+  price       Float    @default(0)
+  cost        Float    @default(0)
+  stock       Int      @default(0)
+  minStock    Int      @default(0)
+  unit        String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business     Business      @relation(fields: [businessId], references: [id])
+  supplier     Supplier?     @relation(fields: [supplierId], references: [id])
+  invoiceItems InvoiceItem[]
+}
+
+model Supplier {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  contact    String?
+  email      String?
+  phone      String?
+  address    String?
+  terms      String?
+  createdAt  DateTime @default(now())
+
+  business Business  @relation(fields: [businessId], references: [id])
+  products Product[]
+}
+
+// ─── CRM ──────────────────────────────────────────────────────────────────────
+
+model Customer {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  email      String?
+  phone      String?
+  company    String?
+  address    String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business Business  @relation(fields: [businessId], references: [id])
+  deals    Deal[]
+  invoices Invoice[]
+}
+
+model Deal {
+  id          String   @id @default(cuid())
+  businessId  String
+  customerId  String?
+  title       String
+  value       Float    @default(0)
+  stage       String   @default("lead")
+  probability Int      @default(0)
+  closeDate   String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business  @relation(fields: [businessId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id])
+}
+
+// ─── Finance ──────────────────────────────────────────────────────────────────
+
+model Invoice {
+  id         String   @id @default(cuid())
+  businessId String
+  customerId String?
+  number     String
+  status     String   @default("draft")
+  issueDate  String
+  dueDate    String
+  subtotal   Float    @default(0)
+  tax        Float    @default(0)
+  total      Float    @default(0)
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business Business      @relation(fields: [businessId], references: [id])
+  customer Customer?     @relation(fields: [customerId], references: [id])
+  items    InvoiceItem[]
+}
+
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  productId   String?
+  description String
+  quantity    Float   @default(1)
+  unitPrice   Float   @default(0)
+  total       Float   @default(0)
+
+  invoice Invoice  @relation(fields: [invoiceId], references: [id])
+  product Product? @relation(fields: [productId], references: [id])
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  businessId  String
+  category    String
+  description String
+  amount      Float
+  date        String
+  approved    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+}
+
+// ─── Tasks ────────────────────────────────────────────────────────────────────
+
+model Task {
+  id          String   @id @default(cuid())
+  businessId  String
+  title       String
+  description String?
+  module      String?
+  priority    String   @default("medium")
+  status      String   @default("todo")
+  dueDate     String?
+  aiGenerated Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+}
+
+// ─── Compliance ───────────────────────────────────────────────────────────────
+
+model ComplianceItem {
+  id          String   @id @default(cuid())
+  businessId  String
+  title       String
+  description String?
+  category    String
+  status      String   @default("pending")
+  dueDate     String?
+  formNumber  String?
+  agency      String?
+  notes       String?
+  aiGenerated Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+}
+
+// ─── Workflow Engine ──────────────────────────────────────────────────────────
+
+model WorkflowTask {
+  id          String   @id @default(cuid())
+  businessId  String
+  personaId   String?
+  title       String
+  description String?
+  status      String   @default("pending") // pending | planning | running | awaiting_approval | complete | failed | cancelled
+  nodes       String?  // JSON: WorkflowNode[]
+  edges       String?  // JSON: WorkflowEdge[]
+  context     String?  // JSON: {nodeId -> output}
+  output      String?  // final compiled output (markdown)
+  errorMsg    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+}
+
+// ─── AI Chat ──────────────────────────────────────────────────────────────────
+
+model AiMessage {
+  id         String   @id @default(cuid())
+  businessId String
+  role       String
+  content    String
+  module     String?
+  personaId  String?  // which persona was active when message was sent
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+}
